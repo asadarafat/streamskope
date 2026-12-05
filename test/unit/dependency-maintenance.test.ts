@@ -27,11 +27,8 @@ async function fixture(): Promise<MaintenanceFixture> {
   );
   // Keep fixture identities independent from the definitions that enforce patch applicability.
   const reviewed = [
-    ["node-forge", "1.4.0", "proposed-fix"],
-    ["braces", "3.0.3", "reported-unfixed"],
     ["http-cache-semantics", "4.3.0", "disputed-local-policy"],
-    ["global-agent", "4.1.3", "local-build-correction"],
-    ["@nats-io/transport-node", "3.4.0", "local-runtime-correction"],
+    ["node-gyp", "12.4.0", "local-build-correction"],
   ];
   return {
     root,
@@ -39,11 +36,8 @@ async function fixture(): Promise<MaintenanceFixture> {
       lockfileVersion: 3,
       packages: {
         "": {},
-        "node_modules/node-forge": { version: "1.4.0" },
-        "node_modules/braces": { version: "3.0.3", dev: true },
         "node_modules/http-cache-semantics": { version: "4.3.0", dev: true },
-        "node_modules/global-agent": { version: "4.1.3", dev: true },
-        "node_modules/@nats-io/transport-node": { version: "3.4.0" },
+        "node_modules/node-gyp": { version: "12.4.0", dev: true },
       },
     },
     entries: reviewed.map(([name, reviewedVersion, upstreamStatus]) => ({
@@ -63,40 +57,39 @@ async function fixture(): Promise<MaintenanceFixture> {
 it("qualifies the maintained repository inventory and its real regression references offline", async () => {
   const lock: unknown = JSON.parse(await readFile("package-lock.json", "utf8"));
   const result = await assertDependencyMaintenance(process.cwd(), lock);
-  expect(result.mitigationCount).toBe(5);
-  expect(result.lockedInstanceCount).toBeGreaterThanOrEqual(5);
+  expect(result.mitigationCount).toBe(2);
+  expect(result.lockedInstanceCount).toBeGreaterThanOrEqual(2);
 });
 
-it("identifies all five mitigations without optional package names or a review-expiry gate", async () => {
+it("identifies the remaining mitigations without optional package names or a review-expiry gate", async () => {
   const f = await fixture();
   f.entries[0]!.reviewedOn = "2000-02-29";
   await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).resolves.toEqual({
-    mitigationCount: 5,
-    lockedInstanceCount: 5,
+    mitigationCount: 2,
+    lockedInstanceCount: 2,
   });
 });
 
 it("counts scoped and unscoped nested copies, including a mitigation with no root copy", async () => {
   const f = await fixture();
-  f.lock.packages["node_modules/build-tool/node_modules/braces"] = { version: "3.0.3" };
-  f.lock.packages["node_modules/@fixture/host/node_modules/@nats-io/transport-node"] = {
-    version: "3.4.0",
+  f.lock.packages["node_modules/@fixture/host/node_modules/http-cache-semantics"] = {
+    version: "4.3.0",
   };
   await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).resolves.toEqual({
-    mitigationCount: 5,
-    lockedInstanceCount: 7,
+    mitigationCount: 2,
+    lockedInstanceCount: 3,
   });
-  delete f.lock.packages["node_modules/@nats-io/transport-node"];
+  delete f.lock.packages["node_modules/http-cache-semantics"];
   await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).resolves.toEqual({
-    mitigationCount: 5,
-    lockedInstanceCount: 6,
+    mitigationCount: 2,
+    lockedInstanceCount: 2,
   });
 });
 
 it.each([
-  ["node_modules/node-forge", "1.4.1"],
-  ["node_modules/build-tool/node_modules/braces", "3.0.4"],
-  ["node_modules/@fixture/host/node_modules/@nats-io/transport-node", "3.5.0"],
+  ["node_modules/http-cache-semantics", "4.3.1"],
+  ["node_modules/build-tool/node_modules/http-cache-semantics", "4.3.1"],
+  ["node_modules/@fixture/host/node_modules/http-cache-semantics", "4.3.1"],
 ])(
   "rejects an unreviewed version at %s while the other locked instances remain valid",
   async (path, version) => {
@@ -108,18 +101,20 @@ it.each([
 
 it("does not count a matching name reached through a noncanonical lock path", async () => {
   const f = await fixture();
-  f.lock.packages["node_modules/build-tool/../node_modules/braces"] = { version: "3.0.3" };
+  f.lock.packages["node_modules/build-tool/../node_modules/http-cache-semantics"] = {
+    version: "4.3.0",
+  };
   await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).rejects.toThrow(
-    "node_modules/build-tool/../node_modules/braces",
+    "node_modules/build-tool/../node_modules/http-cache-semantics",
   );
 });
 
 it("cannot authorize a version bump by changing the review and lock together", async () => {
   const f = await fixture();
-  f.entries[0]!.reviewedVersion = "1.4.1";
-  f.lock.packages["node_modules/node-forge"] = { version: "1.4.1" };
+  f.entries[0]!.reviewedVersion = "4.3.1";
+  f.lock.packages["node_modules/http-cache-semantics"] = { version: "4.3.1" };
   await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).rejects.toThrow(
-    /node-forge/u,
+    /http-cache-semantics/u,
   );
 });
 
@@ -132,9 +127,9 @@ it("requires a locked occurrence for every declared mitigation", async () => {
 });
 
 it.each([
-  ["node_modules/forge-alias", "node-forge", "1.4.0"],
-  ["node_modules/@fixture/host/node_modules/nats-alias", "@nats-io/transport-node", "3.4.0"],
-  ["node_modules/node-forge", "unrelated-package", "1.4.0"],
+  ["node_modules/http-cache-semantics-alias", "http-cache-semantics", "4.3.0"],
+  ["node_modules/@fixture/host/node_modules/cache-alias", "http-cache-semantics", "4.3.0"],
+  ["node_modules/http-cache-semantics", "unrelated-package", "4.3.0"],
 ])("rejects aliased or contradictory identity at %s", async (path, name, version) => {
   const f = await fixture();
   f.lock.packages[path] = { name, version };
@@ -146,8 +141,8 @@ it.each(["missing", "duplicate", "unexpected"])(
   async (mutation) => {
     const f = await fixture();
     if (mutation === "missing") f.entries.shift();
-    else if (mutation === "duplicate") f.entries[3] = { ...f.entries[0] };
-    else f.entries[3] = { ...f.entries[3], name: "unrelated-package" };
+    else if (mutation === "duplicate") f.entries.push({ ...f.entries[0] });
+    else f.entries[0] = { ...f.entries[0], name: "unrelated-package" };
     await expect(assertDependencyMaintenance(f.root, f.lock, f.entries)).rejects.toThrow();
   },
 );

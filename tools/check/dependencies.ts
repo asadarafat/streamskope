@@ -35,7 +35,7 @@ const REVIEWED_LICENSE_OVERRIDES = new Map<string, string>([
 // SPDX text: https://spdx.org/licenses/WTFPL.html.
 const REVIEWED_BUILD_TOOL_LICENSES = new Map<string, string>([
   ["node_modules/argparse@2.0.1", "Python-2.0"],
-  ["node_modules/sanitize-filename@1.6.4", "WTFPL OR ISC"],
+  ["node_modules/sanitize-filename@1.6.5", "WTFPL OR ISC"],
   ["node_modules/truncate-utf8-bytes@1.0.2", "WTFPL"],
   ["node_modules/type-fest@0.20.2", "(MIT OR CC0-1.0)"],
   ["node_modules/utf8-byte-length@1.0.5", "(WTFPL OR MIT)"],

@@ -5,13 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { evaluateDependencyAudit, runNpmAudit, type AuditExecution } from "../../tools/check/audit";
 import { BUILD_DEPENDENCY_PATCHES } from "../../tools/check/build-dependency-patch-data";
 
-const verifiedPaths = ["node_modules/node-forge"];
 const knownAdvisory = {
   source: 1240912,
   name: "node-forge",
   dependency: "node-forge",
   title: "RSA signature verification accepts extra DigestAlgorithm elements",
-  url: "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+  url: "https://github.com/advisories/GHSA-2g46-22mc-6gwp",
   severity: "high",
   range: "<=1.4.0",
 };
@@ -98,7 +97,7 @@ describe("dependency audit qualification", () => {
         },
       ];
       expect(
-        evaluateDependencyAudit(execution([finding]), [], verified).remainingHighOrCriticalPackages,
+        evaluateDependencyAudit(execution([finding]), verified).remainingHighOrCriticalPackages,
       ).toEqual(["global-agent"]);
     }
   });
@@ -128,7 +127,7 @@ describe("dependency audit qualification", () => {
       const ancestor = inheritedFinding("build-tool", parent.name);
       parent.via.push(ancestor.name);
       expect(
-        evaluateDependencyAudit(execution([direct, parent, ancestor]), [], verified)
+        evaluateDependencyAudit(execution([direct, parent, ancestor]), verified)
           .remainingHighOrCriticalPackages,
       ).toEqual([]);
       expect(
@@ -146,7 +145,7 @@ describe("dependency audit qualification", () => {
         const changedParent = { ...parent, severity: change.severity ?? parent.severity };
         changed.severity = change.severity ?? changed.severity;
         expect(
-          evaluateDependencyAudit(execution([changed, changedParent]), [], verified)
+          evaluateDependencyAudit(execution([changed, changedParent]), verified)
             .remainingHighOrCriticalPackages,
         ).toEqual([parent.name, patch.name].sort());
       }
@@ -155,7 +154,7 @@ describe("dependency audit qualification", () => {
         nodes: [...direct.nodes, `node_modules/other/node_modules/${patch.name}`],
       };
       expect(
-        evaluateDependencyAudit(execution([unverified, parent]), [], verified)
+        evaluateDependencyAudit(execution([unverified, parent]), verified)
           .remainingHighOrCriticalPackages,
       ).toHaveLength(2);
       const independent = {
@@ -171,7 +170,7 @@ describe("dependency audit qualification", () => {
         ],
       };
       expect(
-        evaluateDependencyAudit(execution([direct, independent]), [], verified)
+        evaluateDependencyAudit(execution([direct, independent]), verified)
           .remainingHighOrCriticalPackages,
       ).toEqual([parent.name]);
     },
@@ -204,121 +203,25 @@ describe("dependency audit qualification", () => {
       ]),
       expect.objectContaining({ cwd: "/project", encoding: "utf8", timeout: 120_000 }),
     );
-    expect(evaluateDependencyAudit(result, verifiedPaths).upstreamAffectedPackages).toBe(2);
+    expect(evaluateDependencyAudit(result).upstreamAffectedPackages).toBe(2);
   });
 
-  it("accounts for only the verified direct backport and its jks-js propagation", () => {
-    expect(
-      evaluateDependencyAudit(execution([forgeFinding(), inheritedFinding()]), verifiedPaths),
-    ).toEqual({
+  it("never exempts the retired Forge advisory or its transitive consumers", () => {
+    expect(evaluateDependencyAudit(execution([forgeFinding(), inheritedFinding()]))).toEqual({
       upstreamAffectedPackages: 2,
-      backportedPackages: ["jks-js", "node-forge"],
-      remainingHighOrCriticalPackages: [],
+      backportedPackages: [],
+      remainingHighOrCriticalPackages: ["jks-js", "node-forge"],
       otherReportedPackages: [],
     });
   });
 
-  it("reports a clean upstream audit without claiming a backported advisory was reported", () => {
-    expect(evaluateDependencyAudit(execution([]), verifiedPaths)).toEqual({
+  it("reports a clean upstream graph without an obsolete backport allowance", () => {
+    expect(evaluateDependencyAudit(execution([]))).toEqual({
       upstreamAffectedPackages: 0,
       backportedPackages: [],
       remainingHighOrCriticalPackages: [],
       otherReportedPackages: [],
     });
-  });
-
-  it.each([{ paths: [] }, { paths: ["node_modules/unrelated/node_modules/node-forge"] }])(
-    "refuses the exception when the reported forge node has not been verified (%j)",
-    ({ paths }) => {
-      expect(
-        evaluateDependencyAudit(execution([forgeFinding(), inheritedFinding()]), paths)
-          .remainingHighOrCriticalPackages,
-      ).toEqual(["jks-js", "node-forge"]);
-    },
-  );
-
-  it("refuses the exception if even one forge installation is unverified", () => {
-    const forge = forgeFinding();
-    forge.nodes.push("node_modules/jks-js/node_modules/node-forge");
-    expect(
-      evaluateDependencyAudit(execution([forge, inheritedFinding()]), verifiedPaths)
-        .remainingHighOrCriticalPackages,
-    ).toEqual(["jks-js", "node-forge"]);
-  });
-
-  it("accepts multiple installations only when every reported path was verified", () => {
-    const forge = forgeFinding();
-    forge.nodes.push("node_modules/jks-js/node_modules/node-forge");
-    expect(evaluateDependencyAudit(execution([forge]), forge.nodes).backportedPackages).toEqual([
-      "node-forge",
-    ]);
-  });
-
-  it("does not extend the reviewed jks-js propagation to an unknown consumer installation", () => {
-    const inherited = inheritedFinding();
-    inherited.nodes.push("node_modules/unknown-copy/node_modules/jks-js");
-    const result = evaluateDependencyAudit(execution([forgeFinding(), inherited]), verifiedPaths);
-    expect(result.backportedPackages).toEqual(["node-forge"]);
-    expect(result.remainingHighOrCriticalPackages).toEqual(["jks-js"]);
-  });
-
-  it.each([
-    { url: "https://github.com/advisories/GHSA-new-advisory" },
-    { url: `${knownAdvisory.url}?other=true` },
-    { dependency: "different-package" },
-    { name: "different-package" },
-    { range: "<1.5.0" },
-    { severity: "critical" },
-  ])("does not allow a changed advisory identity or scope: %j", (change) => {
-    const forge = forgeFinding();
-    forge.via = [{ ...knownAdvisory, ...change }];
-    if (change.severity) forge.severity = change.severity;
-    expect(
-      evaluateDependencyAudit(execution([forge]), verifiedPaths).remainingHighOrCriticalPackages,
-    ).toEqual(["node-forge"]);
-  });
-
-  it("keeps new forge advisories and their jks-js propagation blocking", () => {
-    const forge = forgeFinding();
-    forge.via.push({
-      ...knownAdvisory,
-      source: 9999999,
-      url: "https://github.com/advisories/GHSA-new-advisory",
-    });
-    expect(
-      evaluateDependencyAudit(execution([forge, inheritedFinding()]), verifiedPaths)
-        .remainingHighOrCriticalPackages,
-    ).toEqual(["jks-js", "node-forge"]);
-  });
-
-  it("does not hide an independent jks-js advisory behind its backported dependency", () => {
-    const inherited = inheritedFinding();
-    inherited.via.push({
-      ...knownAdvisory,
-      name: "jks-js",
-      dependency: "jks-js",
-      url: "https://github.com/advisories/GHSA-new-advisory",
-    });
-    const result = evaluateDependencyAudit(execution([forgeFinding(), inherited]), verifiedPaths);
-    expect(result.backportedPackages).toEqual(["node-forge"]);
-    expect(result.remainingHighOrCriticalPackages).toEqual(["jks-js"]);
-  });
-
-  it("keeps unrelated high and critical packages blocking", () => {
-    const unrelated = inheritedFinding("unrelated");
-    unrelated.severity = "critical";
-    unrelated.via = [
-      {
-        ...knownAdvisory,
-        name: "unrelated",
-        dependency: "unrelated",
-        severity: "critical",
-        url: "https://github.com/advisories/GHSA-new-advisory",
-      },
-    ];
-    const result = evaluateDependencyAudit(execution([forgeFinding(), unrelated]), verifiedPaths);
-    expect(result.backportedPackages).toEqual(["node-forge"]);
-    expect(result.remainingHighOrCriticalPackages).toEqual(["unrelated"]);
   });
 
   it("reports moderate findings without changing the existing high severity threshold", () => {
@@ -333,7 +236,7 @@ describe("dependency audit qualification", () => {
         url: "https://github.com/advisories/GHSA-moderate-advisory",
       },
     ];
-    expect(evaluateDependencyAudit(execution([moderate]), verifiedPaths)).toMatchObject({
+    expect(evaluateDependencyAudit(execution([moderate]))).toMatchObject({
       upstreamAffectedPackages: 1,
       backportedPackages: [],
       remainingHighOrCriticalPackages: [],
@@ -346,9 +249,7 @@ describe("dependency audit qualification", () => {
     { findings: [inheritedFinding("node-forge", "node-forge")] },
     { findings: [inheritedFinding("node-forge", "jks-js"), inheritedFinding()] },
   ])("fails closed on missing or cyclic dependency references (%j)", ({ findings }) => {
-    expect(() => evaluateDependencyAudit(execution(findings), verifiedPaths)).toThrow(
-      /missing or cyclic/u,
-    );
+    expect(() => evaluateDependencyAudit(execution(findings))).toThrow(/missing or cyclic/u);
   });
 
   it.each([
@@ -362,7 +263,7 @@ describe("dependency audit qualification", () => {
     JSON.stringify({ auditReportVersion: 2, vulnerabilities: {} }),
     JSON.stringify({ ...report([]), metadata: { vulnerabilities: { total: 0 } } }),
   ])("fails closed on malformed or error reports: %s", (stdout) => {
-    expect(() => evaluateDependencyAudit({ status: 0, stdout }, verifiedPaths)).toThrow();
+    expect(() => evaluateDependencyAudit({ status: 0, stdout })).toThrow();
   });
 
   it.each([
@@ -380,9 +281,7 @@ describe("dependency audit qualification", () => {
   ])("fails closed on malformed findings: %j", (change) => {
     const source = report([forgeFinding()]);
     source.vulnerabilities = { "node-forge": { ...forgeFinding(), ...change } };
-    expect(() =>
-      evaluateDependencyAudit({ status: 1, stdout: JSON.stringify(source) }, verifiedPaths),
-    ).toThrow();
+    expect(() => evaluateDependencyAudit({ status: 1, stdout: JSON.stringify(source) })).toThrow();
   });
 
   it("rejects reports whose metadata omits a finding", () => {
@@ -390,17 +289,15 @@ describe("dependency audit qualification", () => {
     source.metadata = {
       vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 },
     };
-    expect(() =>
-      evaluateDependencyAudit({ status: 1, stdout: JSON.stringify(source) }, verifiedPaths),
-    ).toThrow(/counts/u);
+    expect(() => evaluateDependencyAudit({ status: 1, stdout: JSON.stringify(source) })).toThrow(
+      /counts/u,
+    );
   });
 
   it("rejects reports that hide a high advisory in a lower-severity package", () => {
     const forge = forgeFinding();
     forge.severity = "moderate";
-    expect(() => evaluateDependencyAudit(execution([forge]), verifiedPaths)).toThrow(
-      /understates/u,
-    );
+    expect(() => evaluateDependencyAudit(execution([forge]))).toThrow(/understates/u);
   });
 
   it.each([
@@ -410,12 +307,12 @@ describe("dependency audit qualification", () => {
     { status: 0, error: new Error("registry connection failed") },
     { status: 1 },
   ])("rejects npm execution failures even alongside valid JSON: %j", (change) => {
-    expect(() => evaluateDependencyAudit({ ...execution([]), ...change }, verifiedPaths)).toThrow();
+    expect(() => evaluateDependencyAudit({ ...execution([]), ...change })).toThrow();
   });
 
   it("rejects successful exit status paired with unresolved high findings", () => {
-    expect(() =>
-      evaluateDependencyAudit({ ...execution([forgeFinding()]), status: 0 }, verifiedPaths),
-    ).toThrow(/exit status/u);
+    expect(() => evaluateDependencyAudit({ ...execution([forgeFinding()]), status: 0 })).toThrow(
+      /exit status/u,
+    );
   });
 });

@@ -29,7 +29,6 @@ async function desktop(): Promise<void> {
   if (!["linux-x64", "win32-x64", "darwin-arm64"].includes(target)) {
     throw new Error(`Unsupported native package target: ${target}`);
   }
-  node("tools/check/forge-patch.ts", "--apply");
   node("tools/check/build-dependency-patches.ts", "--apply");
   node("tools/package/e2e.mjs", "boundary");
   node("tools/build.mjs");
@@ -110,7 +109,6 @@ async function main(): Promise<void> {
     node("tools/package/qualification.ts", ...args);
     return;
   }
-  node("tools/check/forge-patch.ts", "--apply");
   if (target === "eda" && args.length === 0) run("bash", ["tools/package/eda.sh"]);
   else if (target === "plugin" && args.length <= 1) node("tools/package/plugin.ts", ...args);
   else if (target === "release") node("tools/package/release.ts", ...args);

@@ -25,7 +25,7 @@ async function fixture(): Promise<string> {
     packages: Record<string, unknown>;
   };
   const packages: Record<string, unknown> = {
-    "": { dependencies: { braces: "3.0.3", "http-cache-semantics": "4.3.0" } },
+    "": { dependencies: { "http-cache-semantics": "4.3.0" } },
   };
   await writeFile(join(directory, "package.json"), '{"name":"fixture","version":"1.0.0"}');
   for (const patch of BUILD_DEPENDENCY_PATCHES) {
@@ -52,8 +52,6 @@ async function fixture(): Promise<string> {
 }
 
 function exercise(directory: string): {
-  nested: string;
-  shallow: string[];
   cookie: boolean;
   noCache: boolean;
   noStore: boolean;
@@ -63,18 +61,14 @@ function exercise(directory: string): {
   const program = `
     const path = require('node:path');
     const root = process.argv[1];
-    const braces = require(path.join(root, 'node_modules/braces'));
     const CachePolicy = require(path.join(root, 'node_modules/http-cache-semantics'));
-    let nested = 'accepted';
-    try { braces.expand('{'.repeat(4998) + 'a' + '}'.repeat(4998)); }
-    catch (e) { nested = e.name + ': ' + e.message; }
     const request = { url:'https://fixture.test/file', method:'GET', headers:{host:'fixture.test'} };
     const reuse = headers => {
       const policy = new CachePolicy(request,{status:200,headers:{date:new Date().toUTCString(),...headers}});
       const at = policy.now(); policy.now = () => at + 120000;
       return policy.satisfiesWithoutRevalidation({...request,headers:{...request.headers,'cache-control':'max-stale=999999'}});
     };
-    console.log(JSON.stringify({nested, shallow:braces.expand('file-{one,two}.js'), cookie:reuse({'set-cookie':'fixture=only','cache-control':'max-age=60'}),noCache:reuse({'cache-control':'no-cache'}),noStore:reuse({'cache-control':'no-store'}),privateEntry:reuse({'cache-control':'private, max-age=60'}),publicStale:reuse({'cache-control':'public, max-age=60'})}));
+    console.log(JSON.stringify({cookie:reuse({'set-cookie':'fixture=only','cache-control':'max-age=60'}),noCache:reuse({'cache-control':'no-cache'}),noStore:reuse({'cache-control':'no-store'}),privateEntry:reuse({'cache-control':'private, max-age=60'}),publicStale:reuse({'cache-control':'public, max-age=60'})}));
   `;
   const result = spawnSync(process.execPath, ["--stack-size=512", "-e", program, directory], {
     encoding: "utf8",
@@ -85,18 +79,15 @@ function exercise(directory: string): {
   return JSON.parse(result.stdout) as ReturnType<typeof exercise>;
 }
 
-it("reproduces both stock failures and preserves ordinary behavior after mitigation", async () => {
+it("rejects unsafe stale cache reuse while preserving public cache behavior", async () => {
   const directory = await fixture();
   const before = exercise(directory);
-  expect(before.nested).toContain("RangeError: Maximum call stack size exceeded");
   expect(before.cookie).toBe(true);
   expect(before.privateEntry).toBe(true);
   await expect(verifyBuildDependencyPatches(directory)).rejects.toThrow(/Missing or unreviewed/u);
   const verified = await applyBuildDependencyPatches(directory);
-  expect(verified.map((p) => p.name)).toEqual(["braces", "http-cache-semantics", "global-agent"]);
+  expect(verified.map((p) => p.name)).toEqual(["http-cache-semantics", "node-gyp"]);
   const after = exercise(directory);
-  expect(after.nested).toContain("SyntaxError: Brace nesting exceeds");
-  expect(after.shallow).toEqual(before.shallow);
   expect(after).toMatchObject({
     cookie: false,
     noCache: false,
@@ -110,7 +101,7 @@ it("reproduces both stock failures and preserves ordinary behavior after mitigat
 
 it("refuses modified source, runtime classification and an unlisted nested copy", async () => {
   const directory = await fixture();
-  const file = join(directory, "node_modules/braces/lib/compile.js");
+  const file = join(directory, "node_modules/http-cache-semantics/index.js");
   const source = await readFile(file, "utf8");
   await writeFile(file, source + "\n// unreviewed\n");
   await expect(applyBuildDependencyPatches(directory)).rejects.toThrow(/Missing or unreviewed/u);
@@ -119,17 +110,24 @@ it("refuses modified source, runtime classification and an unlisted nested copy"
   const lock = JSON.parse(await readFile(lockPath, "utf8")) as {
     packages: Record<string, Record<string, unknown>>;
   };
-  lock.packages["node_modules/braces"]!.dev = false;
+  lock.packages["node_modules/http-cache-semantics"]!.dev = false;
   await writeFile(lockPath, JSON.stringify(lock));
   await expect(applyBuildDependencyPatches(directory)).rejects.toThrow(/runtime reachability/u);
-  lock.packages["node_modules/braces"]!.dev = true;
-  lock.packages["node_modules/consumer"] = { dev: true, dependencies: { braces: "3.0.3" } };
+  lock.packages["node_modules/http-cache-semantics"]!.dev = true;
+  lock.packages["node_modules/consumer"] = {
+    dev: true,
+    dependencies: { "http-cache-semantics": "4.3.0" },
+  };
   const consumer = join(directory, "node_modules/consumer");
   await mkdir(consumer);
   await writeFile(join(consumer, "package.json"), '{"name":"consumer"}');
-  await cp(join(directory, "node_modules/braces"), join(consumer, "node_modules/braces"), {
-    recursive: true,
-  });
+  await cp(
+    join(directory, "node_modules/http-cache-semantics"),
+    join(consumer, "node_modules/http-cache-semantics"),
+    {
+      recursive: true,
+    },
+  );
   await writeFile(lockPath, JSON.stringify(lock));
   await expect(applyBuildDependencyPatches(directory)).rejects.toThrow(
     /Unlisted dependency resolution/u,

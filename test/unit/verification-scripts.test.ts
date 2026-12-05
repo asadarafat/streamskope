@@ -37,7 +37,6 @@ describe("development commands", () => {
       "tools/check/eda-source.mjs",
       "cd vendors/streamskope/apps/capture/agent && go test -race ./...",
       "tools/check/dependencies.ts",
-      "tools/check/forge-patch.ts --apply",
       "tools/check/audit.ts",
       "stream-pipeline-replay.ts --seconds=60",
       "--mixed --clone",

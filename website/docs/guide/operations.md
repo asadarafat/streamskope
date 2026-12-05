@@ -27,8 +27,7 @@ finished processing. Membership, commits and end offsets are sampled through
 separate requests and can change between reads. Lag does not measure processing time.
 
 <figure class="product-shot">
-  <img data-sk-light="consumers.png" data-sk-dark="consumers-dark.png" alt="Consumer group offsets reported by AIO Kafka" width="2880" height="1800" loading="lazy" decoding="async">
-  <noscript><img src="../assets/consumers.png" alt="Consumer group offsets reported by AIO Kafka" width="2880" height="1800" loading="lazy"></noscript>
+  <img src="../assets/consumers.png" data-sk-light="consumers.png" data-sk-dark="consumers-dark.png" alt="Consumer group offsets reported by AIO Kafka" width="2880" height="1800" loading="lazy" decoding="async">
 </figure>
 
 An idle **Empty** group may retain offsets. A deleted group disappears from the

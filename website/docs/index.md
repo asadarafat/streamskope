@@ -34,8 +34,7 @@ hide:
     <a href="guide/troubleshooting/"><span class="path-label">Help</span><span><strong>Fix a connection problem</strong><small>Find the failed operation and work through the next check.</small></span><span aria-hidden="true">→</span></a>
   </div>
 <figure class="product-shot">
-  <img data-sk-light="messages.png" data-sk-dark="messages-dark.png" alt="Kafka record with metadata and headers" width="2880" height="1800" loading="lazy" decoding="async">
-  <noscript><img src="assets/messages.png" alt="Kafka record with metadata and headers" width="2880" height="1800" loading="lazy"></noscript>
+  <img src="assets/messages.png" data-sk-light="messages.png" data-sk-dark="messages-dark.png" alt="Kafka record with metadata and headers" width="2880" height="1800" loading="lazy" decoding="async">
 </figure>
 </section>
 

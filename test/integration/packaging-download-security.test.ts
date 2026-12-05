@@ -191,7 +191,7 @@ it("uses the reviewed builder graph without the vulnerable formatter", async () 
   expect(
     Object.keys(lock.packages).some((path) => /node_modules\/(?:sprintf-js|roarr)$/u.test(path)),
   ).toBe(false);
-  expect(lock.packages["node_modules/global-agent"]).toMatchObject({ version: "4.1.3", dev: true });
+  expect(lock.packages["node_modules/global-agent"]).toMatchObject({ version: "4.1.8", dev: true });
   expect(lock.packages["node_modules/http-cache-semantics"]).toMatchObject({
     version: "4.3.0",
     dev: true,

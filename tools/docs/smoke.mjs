@@ -732,7 +732,7 @@ try {
   await standalone.close();
   await page.goto(base);
   await page.locator(".md-search__button").click();
-  const search = page.getByRole("combobox", { name: "Search documentation" });
+  const search = page.getByRole("combobox", { name: "Search", exact: true });
   await search.fill("Secret retrieval");
   // Record the actual search audit; there are no rule or widget exemptions.
   await prepareAccessibilityAudit(page);
@@ -764,7 +764,7 @@ try {
       await checkSearchKeyboard(page, accessible);
       await expect(opener).toBeFocused();
       await opener.click();
-      const query = page.getByRole("combobox", { name: "Search documentation" });
+      const query = page.getByRole("combobox", { name: "Search", exact: true });
       await page.keyboard.press("Escape");
       await expect(query).toHaveCount(0);
       await expect(opener).toBeFocused();

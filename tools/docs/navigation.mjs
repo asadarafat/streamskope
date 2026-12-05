@@ -554,7 +554,7 @@ export async function checkNavigation(page, base, evidence, accessible) {
         }
         await expect(mobileSearch).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("combobox", { name: "Search documentation" })).toBeVisible();
+        await expect(page.getByRole("combobox", { name: "Search", exact: true })).toBeVisible();
         await page.keyboard.press("Escape");
       }
       if (width === 1000 && theme === "light") {
@@ -570,7 +570,7 @@ export async function checkNavigation(page, base, evidence, accessible) {
         await openDrawer();
         await page.keyboard.press("Control+k");
         await closedDrawer();
-        const search = page.getByRole("combobox", { name: "Search documentation" });
+        const search = page.getByRole("combobox", { name: "Search", exact: true });
         await expect(search).toBeVisible();
         await expect(search).toBeFocused();
         await page.keyboard.press("Escape");

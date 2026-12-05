@@ -108,7 +108,7 @@ it("GitHub CI runs shared checks, docs and runtime checks without local soak, li
   const stages = result.calls.flatMap(({ args }) => args.map((arg) => basename(arg)));
   expect(result.calls.find(({ args }) => args[0] !== "tools/check/ci-evidence.ts")).toEqual({
     command: "node",
-    args: ["tools/check/forge-patch.ts", "--apply"],
+    args: ["--import", "tsx", "tools/check/build-dependency-patches.ts", "--apply"],
   });
   for (const stage of [
     "workflow-validation",
@@ -199,7 +199,6 @@ it.each([
     expect(
       result.calls.filter(({ args }) => !args.includes("tools/check/qualification.ts")),
     ).toEqual([
-      { command: "node", args: ["tools/check/forge-patch.ts", "--apply"] },
       {
         command: "node",
         args: ["--import", "tsx", "tools/check/build-dependency-patches.ts", "--apply"],
@@ -291,7 +290,7 @@ it("does not start NSP after a failing explicit EDA stage", async () => {
   expect(result.calls.some(({ args }) => args.includes("tools/check/nsp-live.ts"))).toBe(false);
 });
 
-it.each(["tools/check/forge-patch.ts", "tools/check/build-dependency-patches.ts"])(
+it.each(["tools/check/build-dependency-patches.ts"])(
   "refuses standalone live work when required dependency mitigation fails: %s",
   async (patcher) => {
     const result = await run(["--live", "all"], patcher, { ...edaSettings, ...nspSettings });
@@ -321,7 +320,7 @@ it("a failing shared check stops qualification before tests and docs", async () 
   expect(result.calls.some(({ command }) => command === "npm" || command === "go")).toBe(false);
 });
 
-it.each(["tools/check/forge-patch.ts", "tools/check/audit.ts"])(
+it.each(["tools/check/audit.ts"])(
   "stops qualification when the security gate %s fails",
   async (stage) => {
     const result = await run(["--ci"], stage);

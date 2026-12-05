@@ -78,8 +78,8 @@ its first matching group. Vitest and coverage remain paired. Python graphs have
 separate entries so a docs change does not pull in an OAuth image migration.
 Grouping reduces proposals; it does not make a group safe to merge automatically.
 
-The five source mitigations and the dependency overrides below remain excluded
-from routine groups, not ignored. A parent update can still change a mitigated
+The exact-source mitigations below remain excluded from routine groups, not
+ignored. Changes to dependency overrides require manual review. A parent update can still change a mitigated
 nested package, so the offline validator remains necessary. Groups apply only
 to version updates; security proposals remain separate and prompt, outside the
 monthly schedule and cooldown. See the
@@ -152,139 +152,95 @@ means normal review is required, not that the dependency is necessarily unsafe.
 Existing PRs are evaluated on their next completed CI run; changing the schedule
 does not itself qualify or merge them.
 
-## Temporary upstream overrides
+## Reviewed upstream updates and overrides
 
-The root manifest selects unmodified **`handlebars@4.7.10`** for both
-`eslint-plugin-boundaries` and `@boundaries/elements`. Their current releases pin
-4.7.9, which is affected by the upstream
-[AST validation](https://github.com/advisories/GHSA-8r5x-fm3f-whwj) and
-[prototype lookup](https://github.com/advisories/GHSA-p8wg-vrv2-v86f) advisories.
-The [patched release](https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.10)
-is selected through npm's override rather than editing installed source or
-exempting an advisory. This package remains development-only.
+The dependency refresh on **2026-12-05** selects unmodified upstream
+`node-forge@1.4.4`, `@nats-io/transport-node@3.5.0` and `global-agent@4.1.8`.
+Their former local source corrections and the Forge advisory allowance are removed.
+The independent [RSA regression](../test/integration/forge-security.test.ts),
+[NATS socket/TLS regressions](../test/integration/nats-sdk-security.test.ts) and
+[builder download regressions](../test/integration/packaging-download-security.test.ts)
+remain acceptance gates for the upstream behavior. A closed issue alone does not
+establish this acceptance.
 
-**@asadarafat** owns this override, reviewed on **2026-10-08**. The
-[consumer regressions](../test/integration/handlebars-security.test.ts) resolve the
-library through both actual lint consumers, reject injected AST values and
-forbidden prototype constructors, and preserve ordinary template rendering.
-Fresh installation, full architecture lint and dependency/license checks qualify
-the selected graph. Remove the override once both consumers accept a patched
-version, then qualify their unmodified resolution with the same regressions.
-Keep this exception separate from the local source corrections below.
+| Former workaround                                | Replacement and retained evidence                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forge RSA backport                               | [Upstream fix, first released in 1.4.1](https://github.com/advisories/GHSA-2g46-22mc-6gwp); 1.4.4 includes later security fixes. Valid signatures and malformed nested DigestAlgorithm inputs are tested independently through the published library.                         |
+| NATS pending-socket and TLS identity corrections | [Upstream 3.5.0](https://github.com/nats-io/nats.js/releases/tag/v3.5.0); public SDK and bundled-host probes retain pending INFO/TLS cleanup, fallback, DNS success and IP mismatch rejection.                                                                                |
+| HTTPS proxy identity correction                  | [Upstream fix, first released in 4.1.4](https://github.com/gajus/global-agent/releases/tag/v4.1.4); the builder's downloader selects 4.1.8 through its scoped override. Consumer tests retain routing, bypass, explicit trust and wrong-host/untrusted certificate rejection. |
+| Braces recursion mitigation                      | Braces is no longer present in the updated lint dependency graph. Its upstream issue is still open; removing the unused dependency does not claim that upstream fixed it.                                                                                                     |
+| Handlebars override                              | Updated lint consumers already select 4.7.10. Their [AST/prototype regressions](../test/integration/handlebars-security.test.ts) remain; no override or advisory exemption is needed.                                                                                         |
 
-### Electron Builder download dependencies
+### Qualified bundler selection
 
-The manifest scopes two exact overrides to `app-builder-lib`'s `@electron/get`
-consumer: **`global-agent@4.1.3`** and **`http-cache-semantics@4.3.0`**. They remain
-development-only. The proxy update removes `roarr` and `sprintf-js` from the
-complete root lockfile, eliminating the
-[formatter finding](https://github.com/advisories/GHSA-hp3w-g68c-fv3c).
-The [proxy release](https://github.com/gajus/global-agent/releases/tag/v4.1.3)
-retains the bootstrap API used by the downloader. Our exact-source correction
-selects TLS options for the HTTPS agent and preserves the destination IP for
-certificate verification through a proxy. The unmodified candidate skips those
-options and incorrectly checks the certificate as `localhost`. See the
-[upstream report](https://github.com/gajus/global-agent/issues/83). Certificate
-verification remains enabled, and this behavior correction grants no advisory
-exemption. The builder's downloader stays
-on its supported major; switching it to the Fetch downloader would also change
-its timeout, proxy-agent and retry contracts.
+Vite remains on the patched **8.3.8** line. Candidate 8.4.1 failed the actual
+standalone plugin backend build in its `native:manifest-compatible` hook, including
+an isolated plugin-only reproduction. Upgrade that minor only when desktop,
+browser and both standalone plugin builds pass with unmodified upstream tooling.
+This selection is not an audit exemption.
 
-The cache update moves beyond the advisory's declared affected interval, but
-**does not retire our stricter cache policy**. Unmodified 4.3.0 still fails that
-policy; the reviewed exact-source correction and independent regressions remain
-active. Do not describe the version change alone as passing those regressions.
+### Documentation search
 
-**@asadarafat** owns these overrides, reviewed on **2026-10-11**. The
-[download regressions](../test/integration/packaging-download-security.test.ts)
-exercise the actual builder and its resolved downloader against owned local
-servers: checksummed downloads, cache reuse, progress, request timeout, HTTP
-proxy routing and bypass, and HTTPS certificate rejection and explicit trust.
-Fresh installation and dependency/license checks qualify the complete graph.
-Retire the proxy override when the builder accepts the reviewed dependency
-without the override or TLS identity correction, retaining those regressions.
-Retire the cache override and source
-correction together only after its consumer accepts a version that passes the
-owned cache policy, or after an explicit policy review.
+Zensical 0.1.5 provides a native search dialog, combobox/listbox relationships,
+selection state, filter visibility and keyboard handling. The former adapter to
+minified widget classes is removed. A small semantic stylesheet in the existing
+navigation module corrects dimmed filter-heading contrast; it does not change
+upstream names, selection or focus handling. Real-browser qualification continues to check
+keyboard selection, focus wrapping and restoration, Escape, filter toggling,
+zero results and WCAG findings in both themes and desktop/mobile layouts. Static
+fixture tests for the retired adapter do not substitute for this browser evidence.
+Screenshot images now have ordinary source URLs, preserving no-JavaScript loading
+without separate relative URLs inside raw `noscript` markup.
+
+### Native packaging dependency selection
+
+Exact npm overrides select patched archive, glob and minimatch implementations
+where packaging consumers still request older releases. The root `tar` pin also
+controls nested copies. The builder's `@electron/get` keeps its supported
+major and its reviewed proxy/cache dependencies, preserving download, timeout,
+retry and cache contracts. Overrides do not grant npm-audit exemptions.
+
+Review override changes through the complete lockfile, dependency/license checks,
+actual downloader regressions and native package inspection/launch. Keep the
+Linux, Windows and macOS package checks: successful Node tests do not establish
+all platform-specific installer behavior. Remove an override when its consumers
+accept the required patched version and the same behavior checks pass without it.
+
+Electron 43.9.1's locale-pruned Linux ARM64 bundle measures 305.89 MB, including
+17.28 MB of application ASAR data. The Linux package limit is now 310 MB; runtime
+memory/CPU limits and other platform package limits are unchanged. This measured
+source-host bundle is not evidence of published x64, Windows or macOS installers.
+
+Legacy packaging helpers can still have advisory findings below the existing
+high-severity gate. Report the complete audit results and the affected dependency
+paths. On 2026-12-05, the root audit reports eight moderate package findings,
+all inherited from `electron-winstaller → temp → rimraf → glob@7.2.3`.
+Its callback API cannot accept the current fixed Glob release through an override;
+retaining these findings avoids breaking Windows packaging. The promotional
+lockfile reports zero findings. Do not describe the root graph as vulnerability-free or suppress a new finding
+merely because it is development-only.
 
 ## Active mitigations
 
-The [maintenance inventory](../tools/check/dependency-maintenance.ts) is the
-authoritative record of reviewed versions, owners, dates, upstream evidence and
-retirement criteria. The Forge, braces and NATS entries were reviewed on
-**2026-10-08**; the cache and proxy entries were reviewed on **2026-10-11**.
-All five are owned by **@asadarafat**. The cache update retains its source
-correction.
+The [maintenance inventory](../tools/check/dependency-maintenance.ts) records the
+two exact-source corrections, owned by **@asadarafat** and reviewed on
+**2026-12-05**.
 
-| Package                         | Scope                        | Reviewed upstream status                                                                                                                                                                                                                                         | Implementation and acceptance                                                                                                                             |
-| ------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node-forge@1.4.0`              | Runtime truststore handling  | Proposed fix: [RSA validation PR](https://github.com/digitalbazaar/forge/pull/1152), [advisory](https://github.com/advisories/GHSA-86w9-cpqp-85rv)                                                                                                               | [Backport](../tools/check/forge-patch.ts), [signature regression](../test/integration/forge-security-patch.test.ts)                                       |
-| `braces@3.0.3`                  | Development/build tooling    | Reported; no upstream replacement qualified: [nesting issue](https://github.com/micromatch/braces/issues/70), [advisory](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)                                                                                      | [Exact-source mitigation](../tools/check/build-dependency-patch-data.ts), [behavior regressions](../test/unit/build-dependency-patches.test.ts)           |
-| `http-cache-semantics@4.3.0`    | Development/build tooling    | Disputed upstream advisory; StreamSkope retains its stricter cache policy: [discussion](https://github.com/kornelski/http-cache-semantics/issues/56), [advisory](https://github.com/advisories/GHSA-ch52-4w7c-c8xp)                                              | [Policy correction](../tools/check/build-dependency-patch-data.ts), [cache regressions](../test/unit/build-dependency-patches.test.ts)                    |
-| `@nats-io/transport-node@3.4.0` | Runtime NATS transport       | Local lifecycle and TLS identity correction: [pending connection issue](https://github.com/nats-io/nats.js/issues/435), [reviewed source](https://github.com/nats-io/nats.js/blob/95e76e79d9feaa0a0bf3b0e8da526ec5a3460979/transport-node/src/node_transport.ts) | [Exact-source corrections](../tools/check/runtime-dependency-patch-data.ts), [public SDK regressions](../test/integration/nats-sdk-runtime-patch.test.ts) |
-| `global-agent@4.1.3`            | Development/native packaging | Local TLS identity correction; no advisory exemption: [proxy identity issue](https://github.com/gajus/global-agent/issues/83)                                                                                                                                    | [Exact-source correction](../tools/check/build-dependency-patch-data.ts), [consumer regressions](../test/integration/packaging-download-security.test.ts) |
+| Package                      | Scope                        | Reason and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http-cache-semantics@4.3.0` | Development/native packaging | Upstream [disputes the advisory](https://github.com/kornelski/http-cache-semantics/issues/56). The unmodified release does not meet the project's stricter cache policy; the [source correction](../tools/check/build-dependency-patch-data.ts) and [independent cache regressions](../test/unit/build-dependency-patches.test.ts) remain.                                                                                                      |
+| `node-gyp@12.4.0`            | Development/native packaging | Tar 8 fixes archive vulnerabilities but replaces writable extraction with iterable input. The [compatibility correction](../tools/check/build-dependency-patch-data.ts) adapts Node-gyp’s header download, preserving checksum verification and extraction failure propagation. [Header-download regressions](../test/integration/node-gyp-headers.test.ts) exercise success, checksum rejection and truncation. No advisory allowance applies. |
 
-### Forge security backport
+The cache correction prevents stale reuse when the policy forbids storage or reduces
+freshness to zero, including cookie, no-cache, no-store and private responses.
+Positive-lifetime public responses retain permitted stale reuse. Retiring this
+correction requires passing the same behavior checks or an explicit policy review.
 
-The RSA validation backport uses upstream commit
-`ceba34402e329f0365134f23fe19898756527d65`. It preserves the real package version,
-registry integrity and licenses. `dev`, `build`, `check` and `package` apply it
-before using application dependencies, including fresh production installs for
-native packaging. Packaging verifies the patched bytes after extracting the
-final ASAR and records the hash. Unknown versions, changed files, missing copies
-and unlisted resolutions fail verification.
-
-On 2026-10-11 the upstream fix was still an open PR and the newest published
-Forge was 1.4.0. The GitHub alert remains open until a patched upstream version
-can be qualified. This is a known, locally mitigated version finding, not an
-unverified dismissal; the independent signature and audit regressions continue
-to gate changes. GitHub's version scan cannot see our applied source backport.
-
-Raw `npm audit` can still report an advisory because a local backport does not
-change the upstream version. The [audit checker](../tools/check/audit.ts) accepts
-only the reviewed finding after verifying every affected installed copy. It
-accepts indirect findings only when all causes are accounted for; other
-high/critical findings, malformed reports and audit-service failures fail CI.
-[Audit regression tests](../test/unit/dependency-audit.test.ts) qualify that
-boundary separately from the RSA behavior and existing JKS/PKCS12 tests.
-
-### Build dependency mitigations
-
-The braces change bounds nested parsing and recursive AST walkers while retaining
-ordinary expansion. The cache change requires revalidation when cache policy
-forbids storage or reduces freshness to zero, even if a client permits stale
-responses. Positive-lifetime public entries retain permitted stale reuse.
-
-The published `http-cache-semantics@4.3.0` candidate was tested on 2026-10-08 and
-again on 2026-10-11. Before applying the source correction, it
-still allowed the cookie, no-cache, no-store and private cases that StreamSkope's
-regression policy rejects. Its existence is not sufficient to retire the local
-correction. This records the project's acceptance decision, not a resolution of
-the disputed upstream advisory. The candidate is available from the
-[official npm registry](https://registry.npmjs.org/http-cache-semantics/4.3.0).
-A deliberate change to that cache policy requires explicit review of its behavior,
-mitigation and audit accounting; a version bump alone does not authorize it.
-
-`check`, `build` and native `package` apply the pinned build changes and verify
-package identity, development-only classification, resolution and complete file
-hashes. Repeated application is idempotent. All three build-corrected packages remain excluded from
-production dependencies. Their exact advisory/version/path accounting does not
-exempt new findings or unverified copies from the complete audit.
-
-### NATS runtime corrections
-
-The correction retains ownership of a socket as soon as dialing begins and
-destroys it when setup closes before INFO/TLS completes. It preserves error
-observation and fallback to another server. TLS upgrade uses the selected DNS
-name or IP as the verification host and retains DNS SNI; profiles cannot disable
-certificate verification. These are runtime behavior corrections and grant no
-npm-audit exemption.
-
-`dev`, `check`, `build` and `package` verify the allowed version, registry
-integrity, consumer resolution and complete source hashes. The independent
-[socket probe](../test/support/nats-sdk-socket-probe.mjs) and
-[TLS probe](../test/support/nats-sdk-tls-probe.mjs) exercise public SDK behavior;
-qualification also exercises the SDK in the bundled host.
+`dev`, `build`, `check` and native `package` verify the exact package identity,
+registry integrity, development classification, consumer resolution and complete
+source hashes. Unknown source or an unlisted consumer copy fails verification.
+The audit accepts only the reviewed advisory after checking all affected copies;
+new high/critical findings, malformed reports and audit-service failures fail CI.
 
 ## Retire a mitigation
 
@@ -293,16 +249,12 @@ version, integrity and actual test results. A closed issue or newer version is
 not acceptance evidence. Require the relevant existing behavior before removing
 the mitigation:
 
-- **Forge:** reject malformed RSA signatures containing extra DigestAlgorithm
-  children while retaining valid signatures and truststore behavior.
-- **Braces:** bound deeply nested parse, compile, expand and stringify operations
-  while retaining ordinary expansion.
 - **Cache policy:** refuse stale revival of cookie, no-cache, no-store and private
   entries while retaining permitted public stale reuse.
-- **Proxy:** verify destination IP/DNS identity, reject untrusted and wrong-host
-  certificates, and retain explicitly trusted downloads, routing and bypass.
-- **NATS:** release pending INFO/TLS setup sockets, preserve server fallback and
-  enforce DNS/IP TLS identity and authentication through the public SDK.
+- **Node-gyp compatibility:** download and extract headers using the selected Tar
+  API, verify their checksum, reject truncated input and clean up failed installs
+  without hanging. Require an unmodified upstream consumer before removing the
+  compatibility correction.
 
 Upgrade all affected direct and transitive copies together. Remove the retired
 patch data, application hooks, maintenance entry and any corresponding audit
