@@ -232,6 +232,9 @@ export const streamSkopeTheme = createTheme({
           borderRadius: streamSkopeRadius.control,
           paddingInline: streamSkopeSpacing.scale.space8,
           textTransform: streamSkopeTypography.buttonTextTransform,
+          // Enabling a control must restore readable text immediately, without a
+          // disabled-to-enabled color fade through insufficient contrast.
+          transitionProperty: "background-color, border-color, box-shadow",
         },
       },
     },

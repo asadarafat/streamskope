@@ -167,7 +167,7 @@ describe("StreamSkope resource-first workbench layout", () => {
       { ...localProfile, id: "remote", name: "Remote test", brokers: ["broker.example.test:9093"] },
     ]);
     const count = host.commands.length;
-    await user.click(screen.getByRole("button", { name: "Search and commands" }));
+    await user.click(screen.getByRole("button", { name: "Search Ctrl K" }));
     await user.type(screen.getByRole("searchbox"), "broker.example.test");
     const result = screen.getByRole("button", { name: "Select profile Remote test" });
     result.focus();
@@ -209,9 +209,11 @@ describe("StreamSkope resource-first workbench layout", () => {
     expect(
       screen.queryByRole("status", { name: "Selected profile state" }),
     ).not.toBeInTheDocument();
-    expect(
-      within(applicationBar).getByRole("button", { name: "Search and commands" }),
-    ).toBeVisible();
+    expect(within(applicationBar).getByRole("button", { name: "Search Ctrl K" })).toBeVisible();
+    expect(within(applicationBar).getByRole("button", { name: "Search Ctrl K" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+k Meta+k",
+    );
     expect(within(applicationBar).getByRole("button", { name: "Theme" })).toBeVisible();
     expect(within(applicationBar).getByRole("button", { name: "Preferences" })).toBeVisible();
 

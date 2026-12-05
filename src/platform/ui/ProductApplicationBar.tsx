@@ -112,7 +112,8 @@ export function ProductApplicationBar({
           </Tooltip>
         ) : (
           <Button
-            aria-label="Search and commands"
+            aria-keyshortcuts="Control+k Meta+k"
+            title="Search and commands"
             onClick={onOpenCommandPalette}
             startIcon={<SearchIcon />}
             sx={{
@@ -125,7 +126,7 @@ export function ProductApplicationBar({
           >
             <Box component="span" sx={{ mr: 2 }}>
               Search
-            </Box>
+            </Box>{" "}
             <Box component="kbd" sx={{ color: "text.secondary", font: "inherit" }}>
               Ctrl K
             </Box>

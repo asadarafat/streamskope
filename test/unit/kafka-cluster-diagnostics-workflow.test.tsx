@@ -149,7 +149,7 @@ describe("Kafka cluster-details Material UI workflow", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["Refresh", "Copy JSON", "Close", "Download JSON"]);
-    expect(screen.getByRole("status")).toHaveTextContent("Current cluster data.");
+    expect(screen.getByText("Current cluster data.")).toHaveAttribute("role", "status");
     expect(screen.getByText("fixture-cluster")).toBeVisible();
     expect(screen.getByText("Broker 1")).toBeVisible();
     expect(screen.getByText("2 brokers")).toBeVisible();
@@ -185,13 +185,13 @@ describe("Kafka cluster-details Material UI workflow", () => {
     await waitFor(() => {
       expect(copy).toHaveBeenCalledWith(exportDocument.content);
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Cluster JSON copied.");
+    expect(screen.getByText("Cluster JSON copied.")).toHaveAttribute("role", "status");
 
     fireEvent.click(screen.getByRole("button", { name: "Download cluster details JSON" }));
     await waitFor(() => {
       expect(download).toHaveBeenCalledWith(exportDocument);
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Cluster JSON download started.");
+    expect(screen.getByText("Cluster JSON download started.")).toHaveAttribute("role", "status");
   });
 
   it("keeps stale evidence visible, explains failure and disables export", () => {
