@@ -3,7 +3,6 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { build } from "vite";
 
 import type { OfficialPlugin } from "../../src/platform/node/plugins/official";
 import {
@@ -14,6 +13,9 @@ import { parsePluginManifest } from "../../src/plugins/validation";
 
 /** Build an optional plugin separately; none of these files belong in the desktop ASAR. */
 export async function buildPlugin(plugin: OfficialPlugin): Promise<void> {
+  // This .ts module runs as CommonJS under tsx; keep Vite on the native ESM loader.
+  // Synchronous loading breaks Vite 8.4's native manifest hook during plugin builds.
+  const { build } = await import("vite");
   const root = process.cwd();
   const source = resolve(root, "plugins", plugin.directory);
   const outDir = resolve(root, "dist/plugins", plugin.directory);
@@ -75,6 +77,8 @@ export async function buildPlugin(plugin: OfficialPlugin): Promise<void> {
     logLevel: "warn",
     plugins: [react({})],
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    // Packages use React's production runtime even when built by a test process.
+    oxc: { jsx: { development: false } },
     build: {
       emptyOutDir: false,
       outDir,

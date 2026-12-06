@@ -173,11 +173,28 @@ establish this acceptance.
 
 ### Qualified bundler selection
 
-Vite remains on the patched **8.3.8** line. Candidate 8.4.1 failed the actual
-standalone plugin backend build in its `native:manifest-compatible` hook, including
-an isolated plugin-only reproduction. Upgrade that minor only when desktop,
-browser and both standalone plugin builds pass with unmodified upstream tooling.
-This selection is not an audit exemption.
+Vite **8.4.1** runs unmodified. The optional-plugin builder explicitly imports
+Vite through native ESM: its TypeScript module otherwise runs as CommonJS under
+`tsx`, and synchronous loading reproduced a failure in Vite's
+`native:manifest-compatible` hook. The same build succeeds through ESM, consistent
+with [Vite's ESM guidance](https://vite.dev/guide/troubleshooting.html#this-package-is-esm-only).
+Keep this boundary when changing the build tooling; a successful renderer build
+alone does not qualify the separately built plugin backends.
+
+Plugin renderers also explicitly select production JSX transformation to match
+their bundled production React runtime. A packaging process started by Vitest
+inherits `NODE_ENV=test`; without this setting, the updated transformer emits
+development JSX calls that fail when the packaged renderer mounts. Keep this
+setting local to distributable plugin builds rather than mutating the caller's
+environment or changing development-server behavior.
+
+Qualification includes desktop and browser builds, both standalone plugins and
+the existing [plugin distribution regressions](../test/integration/plugin-distribution.test.ts).
+Those regressions rebuild real packages through `tsx`, load their CommonJS
+backends outside the repository without `node_modules`, render their browser UI,
+check the exact NSP workflow resource and exercise installation and hot update.
+The build's output allowlist continues to reject undeclared files. No upstream
+source correction, emitted manifest or audit exemption is needed for Vite.
 
 ### Documentation search
 
