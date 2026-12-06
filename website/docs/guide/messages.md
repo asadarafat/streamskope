@@ -12,8 +12,7 @@ headers and offset. Start with a [connected profile](connections.md).
 **You should see:** records from the selected topic, or a stream waiting for data.
 
 <figure class="product-shot">
-  <img data-sk-light="topics.png" data-sk-dark="topics-dark.png" alt="Topics on the local AIO Kafka broker" width="2880" height="1800" loading="lazy" decoding="async">
-  <noscript><img src="../assets/topics.png" alt="Topics on the local AIO Kafka broker" width="2880" height="1800" loading="lazy"></noscript>
+  <img src="../assets/topics.png" data-sk-light="topics.png" data-sk-dark="topics-dark.png" alt="Topics on the local AIO Kafka broker" width="2880" height="1800" loading="lazy" decoding="async">
 </figure>
 
 ## Read and filter
@@ -112,8 +111,7 @@ find its position again. An offset belongs to one partition; it does not order
 records across the whole topic.
 
 <figure class="product-shot">
-  <img data-sk-light="messages.png" data-sk-dark="messages-dark.png" alt="Message inspector for an orders.events record on AIO Kafka" width="2880" height="1800" loading="lazy" decoding="async">
-  <noscript><img src="../assets/messages.png" alt="Message inspector for an orders.events record on AIO Kafka" width="2880" height="1800" loading="lazy"></noscript>
+  <img src="../assets/messages.png" data-sk-light="messages.png" data-sk-dark="messages-dark.png" alt="Message inspector for an orders.events record on AIO Kafka" width="2880" height="1800" loading="lazy" decoding="async">
 </figure>
 
 ## Save and reopen an investigation

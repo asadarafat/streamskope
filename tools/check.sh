@@ -28,7 +28,6 @@ elif [[ $# -ne 0 ]]; then
 fi
 
 patch_dependencies() {
-  node tools/check/forge-patch.ts --apply
   node --import tsx tools/check/build-dependency-patches.ts --apply
 }
 

@@ -358,6 +358,7 @@
   display: none;
 }
 .sk-repository .md-source__facts {
+  opacity: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

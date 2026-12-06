@@ -3,11 +3,9 @@ import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { verifyForgePatch } from "./forge-patch";
 import { verifyBuildDependencyPatches, type VerifiedBuildPatch } from "./build-dependency-patches";
 import { BUILD_DEPENDENCY_PATCHES } from "./build-dependency-patch-data";
 
-const BACKPORTED_ADVISORY = "https://github.com/advisories/GHSA-86w9-cpqp-85rv";
 const SEVERITIES = ["info", "low", "moderate", "high", "critical"] as const;
 type Severity = (typeof SEVERITIES)[number];
 
@@ -143,20 +141,9 @@ function validateGraph(findings: ReadonlyMap<string, Finding>): void {
   }
 }
 
-function isBackportedAdvisory(item: Advisory): boolean {
-  return (
-    item.url === BACKPORTED_ADVISORY &&
-    item.name === "node-forge" &&
-    item.dependency === "node-forge" &&
-    item.range === "<=1.4.0" &&
-    item.severity === "high"
-  );
-}
-
 /** Interpret the complete report using paths returned by exact-source patch verification. */
 export function evaluateDependencyAudit(
   execution: AuditExecution,
-  verifiedForgePaths: readonly string[],
   verifiedBuildPatches: readonly VerifiedBuildPatch[] = [],
 ): DependencyAuditResult {
   if (
@@ -197,13 +184,6 @@ export function evaluateDependencyAudit(
     throw new Error("npm audit exit status does not match its high-severity findings.");
   }
   validateGraph(findings);
-  const verified = new Set(verifiedForgePaths);
-  const forge = findings.get("node-forge");
-  const forgeBackported =
-    forge !== undefined &&
-    forge.severity === "high" &&
-    forge.nodes.every((node) => verified.has(node)) &&
-    forge.via.every((item) => typeof item !== "string" && isBackportedAdvisory(item));
   const backportedPackages: string[] = [];
   const buildMitigated = new Set<string>();
   for (const verifiedPatch of verifiedBuildPatches) {
@@ -254,14 +234,7 @@ export function evaluateDependencyAudit(
   const remainingHighOrCriticalPackages: string[] = [];
   const otherReportedPackages: string[] = [];
   for (const item of findings.values()) {
-    const backported =
-      forgeBackported &&
-      item.severity === "high" &&
-      (item.name === "node-forge" ||
-        (item.name === "jks-js" &&
-          item.nodes.every((node) => node === "node_modules/jks-js") &&
-          item.via.every((entry) => entry === "node-forge")));
-    if (backported || buildMitigated.has(item.name)) backportedPackages.push(item.name);
+    if (buildMitigated.has(item.name)) backportedPackages.push(item.name);
     else if (item.severity === "high" || item.severity === "critical") {
       remainingHighOrCriticalPackages.push(item.name);
     } else otherReportedPackages.push(item.name);
@@ -305,12 +278,11 @@ export function runNpmAudit(
 }
 
 export async function auditDependencies(root: string): Promise<void> {
-  const verifiedForgePaths = await verifyForgePatch(root);
   const verifiedBuildPatches = await verifyBuildDependencyPatches(root);
   const npmCli = process.env.npm_execpath;
   if (!npmCli) throw new Error("Run dependency qualification through npm run check.");
   const execution = runNpmAudit(root, npmCli);
-  const result = evaluateDependencyAudit(execution, verifiedForgePaths, verifiedBuildPatches);
+  const result = evaluateDependencyAudit(execution, verifiedBuildPatches);
   process.stdout.write(
     `npm audit: ${result.upstreamAffectedPackages} upstream affected packages.\n`,
   );

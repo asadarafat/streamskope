@@ -19,7 +19,7 @@ describe("Electron runtime efficiency policy", () => {
         sustainedMessages: 100_000,
       },
       packageBytes: {
-        linux: 305_000_000,
+        linux: 310_000_000,
       },
       startupMs: {
         cold: 10_000,
@@ -76,7 +76,7 @@ describe("Electron runtime efficiency policy", () => {
     expect(supportedElectronLocaleFiles("linux")).toEqual(["en-GB.pak", "en-US.pak"]);
     expect(() =>
       assertPackageEfficiency({
-        artifactBytes: 304_999_999,
+        artifactBytes: 309_999_999,
         localeFiles: ["en-US.pak", "en-GB.pak"],
         platform: "linux",
         removedLocaleBytes: 40_000_000,
@@ -84,12 +84,12 @@ describe("Electron runtime efficiency policy", () => {
     ).not.toThrow();
     expect(() =>
       assertPackageEfficiency({
-        artifactBytes: 305_000_001,
+        artifactBytes: 310_000_001,
         localeFiles: ["en-US.pak"],
         platform: "linux",
         removedLocaleBytes: 40_000_000,
       }),
-    ).toThrow(/305000001.*305000000/u);
+    ).toThrow(/310000001.*310000000/u);
     expect(() =>
       assertPackageEfficiency({
         artifactBytes: 280_000_000,

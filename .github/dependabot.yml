@@ -48,24 +48,16 @@ updates:
         dependency-type: production
         update-types: [minor, patch]
         exclude-patterns:
-          - node-forge
-          - "@nats-io/transport-node"
-          - braces
+          - node-gyp
           - http-cache-semantics
-          - handlebars
-          - global-agent
       build-and-lint:
         applies-to: version-updates
         dependency-type: development
         patterns: ["*"]
         update-types: [minor, patch]
         exclude-patterns:
-          - node-forge
-          - "@nats-io/transport-node"
-          - braces
+          - node-gyp
           - http-cache-semantics
-          - handlebars
-          - global-agent
   - package-ecosystem: npm
     directory: /website/promo
     schedule:

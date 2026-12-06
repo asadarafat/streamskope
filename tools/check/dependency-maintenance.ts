@@ -2,8 +2,6 @@ import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
 import { BUILD_DEPENDENCY_PATCHES } from "./build-dependency-patch-data";
-import { FORGE_BACKPORT } from "./forge-patch";
-import { RUNTIME_DEPENDENCY_PATCHES } from "./runtime-dependency-patch-data";
 
 const UPSTREAM_STATUSES = [
   "proposed-fix",
@@ -28,41 +26,10 @@ interface DependencyMaintenanceEntry {
 // New definitions or locked versions require an explicit ownership/evidence review.
 export const DEPENDENCY_MAINTENANCE = [
   {
-    name: "node-forge",
-    reviewedVersion: "1.4.0",
-    owner: "@asadarafat",
-    reviewedOn: "2026-10-08",
-    upstreamStatus: "proposed-fix",
-    evidence: [
-      "https://github.com/digitalbazaar/forge/pull/1152",
-      "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
-    ],
-    retirementCriteria:
-      "Qualify an unmodified upstream release against the nested DigestAlgorithm forgery and valid-signature regressions; then remove the exact-source backport and its audit allowance together.",
-    regressions: [
-      "test/integration/forge-security-patch.test.ts",
-      "test/unit/dependency-audit.test.ts",
-    ],
-  },
-  {
-    name: "braces",
-    reviewedVersion: "3.0.3",
-    owner: "@asadarafat",
-    reviewedOn: "2026-10-08",
-    upstreamStatus: "reported-unfixed",
-    evidence: [
-      "https://github.com/micromatch/braces/issues/70",
-      "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
-    ],
-    retirementCriteria:
-      "Qualify unmodified upstream parsing, compilation, expansion and stringification against excessive nesting while preserving ordinary brace behavior; remove the patch and audit allowance only after those regressions pass.",
-    regressions: ["test/unit/build-dependency-patches.test.ts"],
-  },
-  {
     name: "http-cache-semantics",
     reviewedVersion: "4.3.0",
     owner: "@asadarafat",
-    reviewedOn: "2026-10-11",
+    reviewedOn: "2026-12-05",
     upstreamStatus: "disputed-local-policy",
     evidence: [
       "https://github.com/kornelski/http-cache-semantics/issues/56",
@@ -75,37 +42,18 @@ export const DEPENDENCY_MAINTENANCE = [
     regressions: ["test/unit/build-dependency-patches.test.ts"],
   },
   {
-    name: "global-agent",
-    reviewedVersion: "4.1.3",
+    name: "node-gyp",
+    reviewedVersion: "12.4.0",
     owner: "@asadarafat",
-    reviewedOn: "2026-10-11",
+    reviewedOn: "2026-12-05",
     upstreamStatus: "local-build-correction",
     evidence: [
-      "https://github.com/gajus/global-agent/issues/83",
-      "https://github.com/gajus/global-agent/pull/86",
-      "https://github.com/gajus/global-agent/releases/tag/v4.1.3",
+      "https://github.com/nodejs/node-gyp/blob/v12.4.0/lib/install.js",
+      "https://registry.npmjs.org/tar/8.1.3",
     ],
     retirementCriteria:
-      "Qualify an unmodified proxy release against HTTPS IP/DNS identity, untrusted certificate rejection, explicitly trusted downloads, proxy routing and bypass. The TLS host correction grants no advisory exemption; remove it only when those consumer regressions pass without it.",
-    regressions: ["test/integration/packaging-download-security.test.ts"],
-  },
-  {
-    name: "@nats-io/transport-node",
-    reviewedVersion: "3.4.0",
-    owner: "@asadarafat",
-    reviewedOn: "2026-10-08",
-    upstreamStatus: "local-runtime-correction",
-    evidence: [
-      "https://github.com/nats-io/nats.js/issues/435",
-      "https://github.com/nats-io/nats.js/blob/95e76e79d9feaa0a0bf3b0e8da526ec5a3460979/transport-node/src/node_transport.ts",
-    ],
-    retirementCriteria:
-      "Qualify an unmodified upstream release against pending INFO/TLS socket cleanup and strict TLS hostname/authentication regressions. Issue 435 covers pending-dial ownership, not every local TLS correction; retire only when all owned behavior passes without the runtime patch.",
-    regressions: [
-      "test/integration/nats-sdk-runtime-patch.test.ts",
-      "test/support/nats-sdk-socket-probe.mjs",
-      "test/support/nats-sdk-tls-probe.mjs",
-    ],
+      "Remove when upstream supports the selected Tar 8 iterable input API and the header download, checksum rejection and truncated archive regressions pass without this compatibility correction. This correction grants no audit exemption.",
+    regressions: ["test/integration/node-gyp-headers.test.ts"],
   },
 ] as const satisfies readonly DependencyMaintenanceEntry[];
 
@@ -191,12 +139,8 @@ export async function assertDependencyMaintenance(
   lockValue: unknown,
   entriesValue: unknown = DEPENDENCY_MAINTENANCE,
 ): Promise<{ readonly mitigationCount: number; readonly lockedInstanceCount: number }> {
-  const definitions = [
-    { name: "node-forge", version: FORGE_BACKPORT.version },
-    ...BUILD_DEPENDENCY_PATCHES,
-    ...RUNTIME_DEPENDENCY_PATCHES,
-  ];
-  const expected = new Map(definitions.map(({ name, version }) => [name, version]));
+  const definitions = BUILD_DEPENDENCY_PATCHES;
+  const expected = new Map<string, string>(definitions.map(({ name, version }) => [name, version]));
   if (expected.size !== definitions.length) throw new Error("Duplicate mitigation definitions.");
   if (!Array.isArray(entriesValue) || entriesValue.length !== expected.size)
     throw new Error("Mitigation maintenance must cover every active definition exactly once.");

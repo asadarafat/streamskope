@@ -378,7 +378,6 @@ def main():
         inspect_skope_journeys(ROOT)
         python = setup()
         run([python, "-m", "unittest", "discover", "-s", "test/docs", "-p", "test_*.py"])
-        run(["node", "--test", "test/docs/accessibility.test.mjs"])
         run([sys.executable, "tools/docs.py", "build"])
         changed, fingerprint = media_selection()
         media = args.media or changed

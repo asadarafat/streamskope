@@ -142,11 +142,13 @@ for the compatibility contract and [releases](releases.md) for publication owner
 
 ## Search and accessibility
 
-The pinned Zensical search widget has a small
-[compatibility adapter](../website/docs/assets/search-accessibility.js) for
-accessible control names, combobox selection, contrast and focus handling. Recheck
-it when updating Zensical. Browser qualification exercises keyboard selection,
-filters, closing and reopening on desktop/mobile in both themes.
+The pinned Zensical search widget owns accessible control names, combobox/listbox
+selection, the native dialog and keyboard focus handling. There is no local
+adapter to its minified classes. The navigation module adds only a semantic
+filter-heading contrast correction inside the search shadow root. Browser
+qualification exercises keyboard
+selection, filters, focus wrapping and restoration, closing and reopening on
+desktop/mobile in both themes. Recheck these behaviors when updating Zensical.
 
 The checks require zero accessibility findings, including the search dialog;
 there are no widget or rule exemptions. Inspect

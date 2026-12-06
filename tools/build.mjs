@@ -6,20 +6,14 @@ import { build } from "vite";
 
 import { OFFICIAL_PLUGINS } from "../src/platform/node/plugins/official.ts";
 import { buildPlugin } from "./build/plugin.ts";
-import { applyForgePatch } from "./check/forge-patch.ts";
-import {
-  applyBuildDependencyPatches,
-  applyRuntimeDependencyPatches,
-} from "./check/build-dependency-patches.ts";
+import { applyBuildDependencyPatches } from "./check/build-dependency-patches.ts";
 
 const [target = "desktop", ...extraArguments] = process.argv.slice(2);
 if (!["desktop", "web"].includes(target) || extraArguments.length > 0) {
   throw new Error("Usage: npm run build [-- desktop|web]");
 }
 
-await applyForgePatch(process.cwd());
 await applyBuildDependencyPatches(process.cwd());
-await applyRuntimeDependencyPatches(process.cwd());
 // Compile all projects once before producing renderer and Electron bundles.
 const compilation = spawnSync(
   process.execPath,

@@ -1,4 +1,4 @@
-/* global document, ResizeObserver, MutationObserver, matchMedia, getComputedStyle */
+/* global document, ResizeObserver, MutationObserver, CSSStyleSheet, matchMedia, getComputedStyle */
 (() => {
   // Zensical owns fetching and caching repository facts; add names to its icon-only values.
   const repository = document.querySelector(".sk-repository");
@@ -139,6 +139,30 @@
   document.querySelector(".sk-search-trigger")?.addEventListener("click", () => {
     document.querySelector(".md-search__button")?.click();
   });
+  // The upstream dialog owns behavior. Its dimmed filter headings still need
+  // contrast correction; use semantic elements rather than minified classes.
+  const styledSearchRoots = new WeakSet();
+  function searchContrast(host) {
+    const root = host.shadowRoot;
+    if (!root || styledSearchRoots.has(root)) return;
+    styledSearchRoots.add(root);
+    const observer = new MutationObserver(styleSearch);
+    function styleSearch() {
+      if (!root.querySelector('dialog[aria-modal="true"] input[role="combobox"]')) return;
+      const style = new CSSStyleSheet();
+      style.replaceSync(
+        'dialog[aria-modal="true"] h4 { color: var(--md-default-fg-color--light, #5a626a); opacity: 1; }',
+      );
+      // Adopted styles survive the upstream widget's DOM rerenders.
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
+      observer.disconnect();
+    }
+    observer.observe(root, { childList: true, subtree: true });
+    styleSearch();
+  }
+  const discoverSearch = () => document.querySelectorAll("body > div").forEach(searchContrast);
+  new MutationObserver(discoverSearch).observe(document.body, { childList: true });
+  discoverSearch();
   // Zensical wraps wide tables after parsing. Make actual scroll regions reachable
   // by keyboard, without adding unnecessary Tab stops to tables that already fit.
   new ResizeObserver(() => {

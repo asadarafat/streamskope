@@ -92,8 +92,9 @@ export const ELECTRON_RUNTIME_EFFICIENCY_POLICY = Object.freeze({
   }),
   packageBytes: Object.freeze({
     darwin: 420_000_000,
-    // Electron 43.7.6's security fixes produce a measured 301.88 MB x64 package.
-    linux: 305_000_000,
+    // Electron 43.9.1 measures 305.89 MB on Linux ARM64 after locale pruning.
+    // Keep a bounded 310 MB limit; native x64 delivery still needs its own checks.
+    linux: 310_000_000,
     win32: 360_000_000,
   }),
   processWorkingSetBytes: Object.freeze({

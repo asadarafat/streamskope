@@ -9,12 +9,11 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BUILD_DEPENDENCY_PATCHES } from "../../tools/check/build-dependency-patch-data";
-import { RUNTIME_DEPENDENCY_PATCHES } from "../../tools/check/runtime-dependency-patch-data";
 
 const execute = promisify(execFile);
 const roots: string[] = [];
 const sourceRoot = new URL("../../", import.meta.url);
-const dependencyPatches = [...BUILD_DEPENDENCY_PATCHES, ...RUNTIME_DEPENDENCY_PATCHES];
+const dependencyPatches = BUILD_DEPENDENCY_PATCHES;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -27,21 +26,15 @@ async function fixture(): Promise<string> {
   await mkdir(join(root, "tools", "dev"));
   await mkdir(join(root, "tools", "check"));
   await cp(new URL("tools/dev.mjs", sourceRoot), join(root, "tools", "dev.mjs"));
-  for (const name of [
-    "forge-patch.ts",
-    "build-dependency-patches.ts",
-    "build-dependency-patch-data.ts",
-    "runtime-dependency-patch-data.ts",
-  ])
+  for (const name of ["build-dependency-patches.ts", "build-dependency-patch-data.ts"])
     await cp(new URL(`tools/check/${name}`, sourceRoot), join(root, "tools", "check", name));
   const manifest = {
     name: "bootstrap-test",
     private: true,
     type: "module",
     dependencies: {
-      "node-forge": "1.4.0",
+      "node-forge": "1.4.4",
       "jks-js": "1.1.7",
-      ...Object.fromEntries(RUNTIME_DEPENDENCY_PATCHES.map(({ name, version }) => [name, version])),
     },
     devDependencies: Object.fromEntries(
       BUILD_DEPENDENCY_PATCHES.map(({ name, version }) => [name, version]),
@@ -182,9 +175,9 @@ describe("web development native bootstrap", () => {
     });
   });
 
-  it("refuses a modified NATS runtime dependency before starting the launcher", async () => {
+  it("refuses a modified mitigated build dependency before starting the launcher", async () => {
     const root = await fixture();
-    const patch = RUNTIME_DEPENDENCY_PATCHES[0];
+    const patch = BUILD_DEPENDENCY_PATCHES[0];
     const path = join(root, "node_modules", patch.name, patch.files[0].file);
     await writeFile(path, `${await readFile(path, "utf8")}\n// changed dependency\n`);
     await expect(launch(root, { TEST_HEALTHY: "1" })).rejects.toMatchObject({
@@ -214,16 +207,6 @@ describe("web development native bootstrap", () => {
     );
     expect(await launch(root)).toContain("fixture launcher ready");
     expect(await readFile(join(root, "install-calls"), "utf8")).toBe("install\ninstall\n");
-  });
-
-  it("refuses a modified security dependency in a reused native cache", async () => {
-    const root = await fixture();
-    expect(await launch(root)).toContain("fixture launcher ready");
-    const [cache] = await readdir(join(root, ".cache", "web-native"));
-    const path = join(root, ".cache", "web-native", cache!, "node_modules/node-forge/lib/rsa.js");
-    await writeFile(path, `${await readFile(path, "utf8")}\n// changed dependency\n`);
-    await expect(launch(root)).rejects.toMatchObject({ code: 1 });
-    expect(await readFile(join(root, "install-calls"), "utf8")).toBe("install\n");
   });
 
   it("cleans failed installation staging without publishing a partial cache", async () => {

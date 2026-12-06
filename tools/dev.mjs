@@ -6,8 +6,6 @@ import { access, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs
 import { delimiter, join } from "node:path";
 import process from "node:process";
 
-import { applyForgePatch } from "./check/forge-patch.ts";
-
 // Native health runs in an isolated child before loading tsx or the application.
 if (["cli", "sandbox", "nats"].includes(process.argv[2])) {
   const child = spawn(
@@ -89,7 +87,7 @@ if (["cli", "sandbox", "nats"].includes(process.argv[2])) {
         throw new Error(`Missing ${name}. Run npm ci before npm run dev.`);
       }
     }
-    await applyForgePatch(root);
+
     const defaultEnv = process.env;
     if (healthy(defaultEnv)) return defaultEnv;
     if (!process.env.npm_execpath)
@@ -116,7 +114,6 @@ if (["cli", "sandbox", "nats"].includes(process.argv[2])) {
     await mkdir(directory, { recursive: true });
     try {
       await access(cache);
-      await applyForgePatch(cache);
       if (!healthy(env))
         throw new Error(
           `Native cache is unhealthy: ${cache}. Move it aside and retry npm run dev.`,
@@ -150,7 +147,7 @@ if (["cli", "sandbox", "nats"].includes(process.argv[2])) {
         throw new Error(
           `Native dependency preparation stopped (exit ${code}). Retry npm run dev; the shared installation is unchanged.`,
         );
-      await applyForgePatch(staging);
+
       if (!healthy(environment(staging)))
         throw new Error(
           "Prepared dependencies failed the native runtime check. Shared installation is unchanged.",

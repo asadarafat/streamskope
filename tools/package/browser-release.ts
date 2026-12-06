@@ -13,11 +13,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { Transform } from "node:stream";
+import { Transform, Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { isDeepStrictEqual } from "node:util";
 import { createGunzip } from "node:zlib";
 
-import { list, type ReadEntry } from "tar";
+import { Parser } from "tar";
 
 import { parseReleaseVersion } from "../../src/plugins/compatibility";
 import { readBoundedFile } from "../../src/platform/node/bounded-file";
@@ -159,11 +160,12 @@ async function inspectArchive(path: string, record: ImageRecord): Promise<Archiv
       else callback(null, chunk);
     },
   });
-  const parser = list({
-    strict: true,
-    maxMetaEntrySize: 64 * 1024,
-    onReadEntry(entry: ReadEntry) {
-      try {
+  const parser = new Parser({ strict: true, maxMetaEntrySize: 64 * 1024 });
+  let current: { name: string; chunks: Buffer[] } | undefined;
+  const drain = (): void => {
+    for (let event = parser.next(); event !== undefined; event = parser.next()) {
+      if (event.type === "entry") {
+        const entry = event.entry;
         const name = memberPath(entry.path);
         if (
           files.size >= 16_384 ||
@@ -177,53 +179,58 @@ async function inspectArchive(path: string, record: ImageRecord): Promise<Archiv
         if (expandedBytes > MAX_EXPANDED_BYTES)
           throw new Error("Docker save archive exceeds its expanded size limit.");
         const limit = name === "manifest.json" ? MAX_MANIFEST_BYTES : MAX_METADATA_BYTES;
-        if (entry.type !== "File" || entry.size > limit) return;
+        current = undefined;
+        if (entry.type !== "File" || entry.size > limit) continue;
         bufferedBytes += entry.size;
         if (smallFiles.size >= 256 || bufferedBytes > 8 * 1024 * 1024)
           throw new Error("Docker save archive has excessive small metadata members.");
-        const chunks: Buffer[] = [];
-        entry.on("data", (chunk: Buffer) => chunks.push(chunk));
-        entry.on("end", () => smallFiles.set(name, Buffer.concat(chunks)));
+        current = { name, chunks: [] };
+      } else if (event.type === "body") {
+        // Parser body views belong to the input chunk; retain only bounded metadata copies.
+        current?.chunks.push(Buffer.from(event.data));
+      } else if (event.type === "entryEnd") {
+        if (current !== undefined) smallFiles.set(current.name, Buffer.concat(current.chunks));
+        current = undefined;
+      } else if (event.type === "end") eof = true;
+    }
+  };
+  const sink = new Writable({
+    write(chunk: Buffer, _encoding, callback): void {
+      try {
+        parser.push(chunk);
+        drain();
+        callback();
       } catch (error) {
-        parser.abort(error instanceof Error ? error : new Error(String(error)));
+        callback(error instanceof Error ? error : new Error(String(error)));
+      }
+    },
+    final(callback): void {
+      try {
+        parser.end();
+        drain();
+        callback();
+      } catch (error) {
+        callback(error instanceof Error ? error : new Error(String(error)));
       }
     },
   });
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(
-      () => parser.abort(new Error("Docker save inspection timed out.")),
-      120_000,
-    );
-    const fail = (error: Error): void => {
-      clearTimeout(timer);
-      source.destroy();
-      gunzip.destroy();
-      expansion.destroy();
-      reject(error);
-    };
-    source.on("error", fail);
-    gunzip.on("error", fail);
-    expansion.on("error", fail);
-    parser.on("error", fail);
-    parser.on("eof", () => {
-      eof = true;
-    });
-    parser.on("end", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    source.on("data", (data: Buffer | string) => {
-      const chunk = typeof data === "string" ? Buffer.from(data) : data;
-      if (archiveBytes === 0 && (chunk[0] !== 0x1f || chunk[1] !== 0x8b))
-        parser.abort(
-          new Error("Browser image archives must use gzip-compressed Docker save format."),
-        );
+  const compressed = new Transform({
+    transform(chunk: Buffer, _encoding, callback): void {
+      if (archiveBytes === 0 && (chunk[0] !== 0x1f || chunk[1] !== 0x8b)) {
+        callback(new Error("Browser image archives must use gzip-compressed Docker save format."));
+        return;
+      }
       archiveBytes += chunk.length;
-      if (archiveBytes >= MAX_ARCHIVE_BYTES)
-        parser.abort(new Error("Browser archive exceeds its compressed size limit."));
+      if (archiveBytes >= MAX_ARCHIVE_BYTES) {
+        callback(new Error("Browser archive exceeds its compressed size limit."));
+        return;
+      }
       hash.update(chunk);
-    });
-    source.pipe(gunzip).pipe(expansion).pipe(parser);
+      callback(null, chunk);
+    },
+  });
+  await pipeline(source, compressed, gunzip, expansion, sink, {
+    signal: AbortSignal.timeout(120_000),
   });
   if (!eof || archiveBytes !== metadata.size)
     throw new Error("Docker save archive was truncated or changed while inspected.");

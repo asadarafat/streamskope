@@ -63,8 +63,7 @@ current stream and disconnects its host before connecting the selected profile.
 If cleanup fails, follow the recovery message for the original connection.
 
 <figure class="product-shot">
-  <img data-sk-light="profiles.png" data-sk-dark="profiles-dark.png" alt="Connection profiles in StreamSkope" width="2880" height="1800" loading="lazy" decoding="async">
-  <noscript><img src="../assets/profiles.png" alt="Connection profiles in StreamSkope" width="2880" height="1800" loading="lazy"></noscript>
+  <img src="../assets/profiles.png" data-sk-light="profiles.png" data-sk-dark="profiles-dark.png" alt="Connection profiles in StreamSkope" width="2880" height="1800" loading="lazy" decoding="async">
 </figure>
 
 ## Read messages from EDA
